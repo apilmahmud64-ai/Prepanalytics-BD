@@ -1,0 +1,48 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // অ্যাডমিন যাচাই ফাংশন (Firebase Authentication থেকে আপনার UID এখানে বসান)
+    function isAdmin() {
+      return request.auth != null && request.auth.uid in [
+        'YOUR_ADMIN_UID_1',
+        'YOUR_ADMIN_UID_2'
+      ];
+    }
+
+    // প্রশ্নব্যাংক প্যাক (সবাই পড়তে পারবে, শুধু অ্যাডমিন আপলোড/এডিট করবে)
+    match /question_packs/{packId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // প্যাক মেটাডেটা
+    match /meta/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // মাসিক কারেন্ট অ্যাফেয়ার্স ক্যাপসুল
+    match /current_affairs/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // ইউজারদের ভুল রিপোর্ট
+    match /error_reports/{reportId} {
+      allow create: if true;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ইউজারের ব্যক্তিগত প্রগ্রেস ও মিস্টেক ব্যাংক
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+
+    // রিয়েল-টাইম লিডারবোর্ড
+    match /leaderboard/{userId} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

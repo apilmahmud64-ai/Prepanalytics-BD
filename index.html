@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PrepAnalytics BD — BCS, Primary & NTRCA</title>
+  <meta name="theme-color" content="#2563eb">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/icon-192.png">
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --card2: #0b1220; --text: #f8fafc; --muted: #94a3b8;
+      --border: #334155; --primary: #3b82f6; --primary-d: #2563eb; --green: #10b981;
+      --amber: #f59e0b; --red: #ef4444; --purple: #8b5cf6; --fs: 15px;
+    }
+    body.light {
+      --bg: #f1f5f9; --card: #ffffff; --card2: #f8fafc; --text: #0f172a; --muted: #475569;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-size: var(--fs); line-height: 1.55; }
+    .topbar { position: sticky; top: 0; z-index: 50; background: var(--card); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+    .brand { font-weight: 800; font-size: 18px; color: var(--primary); display: flex; align-items: center; gap: 8px; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+    .b-blue { background: rgba(59,130,246,.18); color: #60a5fa; }
+    .b-green { background: rgba(16,185,129,.18); color: #34d399; }
+    .b-amber { background: rgba(245,158,11,.18); color: #fbbf24; }
+    .b-red { background: rgba(239,68,68,.18); color: #f87171; }
+    .b-purple { background: rgba(139,92,246,.18); color: #a78bfa; }
+    .nav { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px; background: var(--card2); border-bottom: 1px solid var(--border); }
+    .nav button { background: transparent; color: var(--muted); border: 1px solid transparent; padding: 8px 13px; border-radius: 10px; cursor: pointer; font-weight: 600; white-space: nowrap; font-size: 13px; }
+    .nav button.active { background: var(--primary); color: #fff; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 18px 16px 60px; }
+    .grid { display: grid; gap: 14px; }
+    .g2 { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+    .g3 { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+    .btn { background: var(--primary); color: #fff; border: none; padding: 10px 15px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 13.5px; }
+    .btn:hover { background: var(--primary-d); }
+    .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 8px; }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-green { background: var(--green); }
+    .btn-red { background: var(--red); }
+    .btn-amber { background: var(--amber); color: #0f172a; }
+    .bar { height: 9px; background: var(--border); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+    .bar > div { height: 100%; border-radius: 99px; transition: width .3s; }
+    .opt { display: block; width: 100%; text-align: left; background: var(--card2); color: var(--text); border: 1px solid var(--border); padding: 11px 14px; border-radius: 10px; margin-bottom: 8px; cursor: pointer; font-size: var(--fs); }
+    .opt.selected { border-color: var(--primary); background: rgba(59,130,246,.18); }
+    .opt.correct { border-color: var(--green); background: rgba(16,185,129,.2); }
+    .opt.wrong { border-color: var(--red); background: rgba(239,68,68,.2); }
+    .exp-box { background: var(--card2); border-left: 4px solid var(--primary); padding: 12px; border-radius: 8px; margin-top: 10px; font-size: 13.5px; }
+    .trap-box { background: rgba(239,68,68,.12); border-left: 4px solid var(--red); padding: 10px 12px; border-radius: 8px; margin-top: 8px; font-size: 13px; color: #fca5a5; }
+    body.light .trap-box { color: #991b1b; }
+    .hidden { display: none !important; }
+    select, input { background: var(--card2); color: var(--text); border: 1px solid var(--border); padding: 9px 12px; border-radius: 8px; font-size: 14px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .omr { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .omr button { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--card2); color: var(--text); font-size: 12px; cursor: pointer; font-weight: 700; }
+    .omr button.ans { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .omr button.cur { outline: 2px solid var(--amber); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <span>📊 PrepAnalytics BD</span>
+      <span id="cloudBadge" class="badge b-blue">অফলাইন রেডি</span>
+    </div>
+    <div class="pill-row">
+      <select id="catSelect" onchange="setCategory(this.value)">
+        <option value="BCS">BCS (-০.৫০)</option>
+        <option value="Primary">Primary (-০.২৫)</option>
+        <option value="NTRCA">NTRCA (-০.২৫)</option>
+      </select>
+      <button class="btn btn-sm btn-outline" onclick="syncCloudManual()" title="ক্লাউড সিঙ্ক">☁️ সিঙ্ক</button>
+      <button class="btn btn-sm btn-outline" onclick="toggleTheme()" title="থিম">🌓</button>
+      <a href="/admin-uploader.html" class="btn btn-sm btn-outline" style="text-decoration:none;">⚙️ অ্যাডমিন</a>
+    </div>
+  </div>
+
+  <div class="nav" id="mainNav">
+    <button class="active" onclick="showTab('dash', this)">🏠 ড্যাশবোর্ড</button>
+    <button onclick="showTab('exam', this)">📝 লাইভ পরীক্ষা (৪০-৪০-২০)</button>
+    <button onclick="showTab('trap', this)">🎯 ট্র্যাপ রাডার</button>
+    <button onclick="showTab('syllabus', this)">🧠 সিলেবাস ও ডিকে</button>
+    <button onclick="showTab('ca', this)">📰 সাম্প্রতিক ক্যাপসুল</button>
+    <button onclick="showTab('battle', this)">⚔️ ১-বনাম-১ ব্যাটল</button>
+    <button onclick="showTab('archive', this)">📚 প্রশ্নব্যাংক ও SRS</button>
+  </div>
+
+  <div class="wrap">
+    <!-- DASHBOARD -->
+    <div id="tab-dash">
+      <div class="grid g3" style="margin-bottom:14px;">
+        <div class="card">
+          <div style="color:var(--muted);font-size:13px;">মোট ভেরিফায়েড প্রশ্ন</div>
+          <div id="statTotalQ" style="font-size:28px;font-weight:800;color:var(--primary);">0</div>
+          <div style="font-size:12px;color:var(--muted);">অফলাইন + ক্লাউড সিঙ্কড</div>
+        </div>
+        <div class="card">
+          <div style="color:var(--muted);font-size:13px;">সম্পন্ন পরীক্ষা & গড় নির্ভুলতা</div>
+          <div id="statAcc" style="font-size:28px;font-weight:800;color:var(--green);">0%</div>
+          <div id="statExams" style="font-size:12px;color:var(--muted);">০টি পরীক্ষা দেওয়া হয়েছে</div>
+        </div>
+        <div class="card">
+          <div style="color:var(--muted);font-size:13px;">ভুল ভান্ডার (SRS রিভিশন)</div>
+          <div id="statMistakes" style="font-size:28px;font-weight:800;color:var(--amber);">0</div>
+          <div style="font-size:12px;color:var(--muted);">১ → ৩ → ৭ দিন রিভিশন সাইকেল</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:14px;">
+        <h3 style="margin:0 0 10px;">Unified Cross-Exam Readiness</h3>
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:13px;"><span>BCS প্রিলিমিনারি (-০.৫০)</span><span id="rBCS">42%</span></div>
+          <div class="bar"><div id="bBCS" style="width:42%;background:var(--primary);"></div></div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;font-size:13px;"><span>প্রাথমিক শিক্ষক (-০.২৫)</span><span id="rPri">55%</span></div>
+          <div class="bar"><div id="bPri" style="width:55%;background:var(--green);"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:13px;"><span>NTRCA নিবন্ধন (-০.২৫)</span><span id="rNtr">48%</span></div>
+          <div class="bar"><div id="bNtr" style="width:48%;background:var(--purple);"></div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin:0 0 8px;">দ্রুত শুরু করুন</h3>
+        <div class="pill-row">
+          <button class="btn" onclick="quickStartExam(10, true)">⚡ ১০ প্রশ্নের প্র্যাকটিস (ব্যাখ্যাসহ)</button>
+          <button class="btn btn-green" onclick="quickStartExam(20, false)">⏱️ ২০ প্রশ্নের রিয়েল এক্সাম</button>
+          <button class="btn btn-red" onclick="startAntiTrapDrill()">🎯 Anti-Trap Drill</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXAM TAB -->
+    <div id="tab-exam" class="hidden">
+      <div id="examSetup" class="card">
+        <h3 style="margin-top:0;">৪০–৪০–২০ এক্সামিনার ব্লুপ্রিন্ট সেটআপ</h3>
+        <p style="color:var(--muted);font-size:13.5px;margin-top:0;">প্রতিটি সেট বিপিএসসি-র <b>৪০% সহজ (কোর)</b>, <b>৪০% মাঝারি (পাস-ফেল)</b> এবং <b>২০% কঠিন (স্মার্ট-স্কিপ)</b> অনুপাতে অ্যান্টি-রিপিট কুলডাউনসহ তৈরি হবে।</p>
+        <div class="grid g3" style="margin-bottom:14px;">
+          <div>
+            <label style="font-size:12px;color:var(--muted);">প্রশ্নসংখ্যা</label><br>
+            <select id="exCount" style="width:100%;margin-top:4px;">
+              <option value="10">১০টি প্রশ্ন (৬ মিনিট)</option>
+              <option value="20" selected>২০টি প্রশ্ন (১২ মিনিট)</option>
+              <option value="50">৫০টি প্রশ্ন (৩০ মিনিট)</option>
+              <option value="100">১০০টি প্রশ্ন (৬০ মিনিট)</option>
+              <option value="200">২০০টি প্রশ্ন (১২০ মিনিট)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;color:var(--muted);">পরীক্ষার মোড</label><br>
+            <select id="exMode" style="width:100%;margin-top:4px;">
+              <option value="practice">প্র্যাকটিস মোড (তাৎক্ষণিক ৪-অপশন ব্যাখ্যা)</option>
+              <option value="real">রিয়েল এক্সাম মোড (শেষে পূর্ণাঙ্গ রিপোর্ট)</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size:12px;color:var(--muted);">বিষয় ফিল্টার</label><br>
+            <select id="exSubj" style="width:100%;margin-top:4px;">
+              <option value="ALL">সব বিষয় (মিশ্র)</option>
+              <option value="বাংলা">বাংলা</option>
+              <option value="ইংরেজি">ইংরেজি</option>
+              <option value="বাংলাদেশ">বাংলাদেশ বিষয়াবলি</option>
+              <option value="আন্তর্জাতিক">আন্তর্জাতিক</option>
+              <option value="বিজ্ঞান">বিজ্ঞান ও আইসিটি</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn" onclick="startExam()">🚀 পরীক্ষা শুরু করুন</button>
+      </div>
+
+      <div id="examLive" class="hidden">
+        <div class="card" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <span id="exProgress" class="badge b-blue">প্রশ্ন ১/২০</span>
+            <span id="exDiffBadge" class="badge b-amber">মাঝারি</span>
+            <span id="exTimer" class="badge b-red">১২:০০</span>
+          </div>
+          <div class="pill-row">
+            <button id="btnConf" class="btn btn-sm btn-outline" onclick="toggleConfidence()">নিশ্চিত (Sure)</button>
+            <button class="btn btn-sm btn-red" onclick="finishExam()">জমা দিন</button>
+          </div>
+        </div>
+        <div class="card" id="exQuestionCard"></div>
+        <div class="card" style="margin-top:12px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <button class="btn btn-sm btn-outline" onclick="navQ(-1)">← আগের প্রশ্ন</button>
+            <button class="btn btn-sm" onclick="navQ(1)">পরের প্রশ্ন →</button>
+          </div>
+          <div class="omr" id="exOMR"></div>
+        </div>
+      </div>
+
+      <div id="examResult" class="hidden"></div>
+    </div>
+
+    <!-- TRAP RADAR -->
+    <div id="tab-trap" class="hidden">
+      <div class="card" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h3 style="margin:0;">🎯 প্রশ্নকর্তার মনস্তত্ত্ব ও ট্র্যাপ রাডার</h3>
+            <div style="font-size:13px;color:var(--muted);">নেগেটিভ ফ্রেমিং, টুইন-টাইটেল, কাছাকাছি সংখ্যা ও ব্যতিক্রমের ফাঁদ</div>
+          </div>
+          <button class="btn btn-red" onclick="startAntiTrapDrill()">⚡ Anti-Trap Drill শুরু করুন</button>
+        </div>
+      </div>
+      <div class="grid g2" id="trapGrid"></div>
+    </div>
+
+    <!-- SYLLABUS & DECAY -->
+    <div id="tab-syllabus" class="hidden">
+      <div class="card" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <h3 style="margin:0;">🧠 সিলেবাস মাস্টারি ও মেমোরি ডিকে রাডার</h3>
+            <div style="font-size:13px;color:var(--muted);">৮০%+ নির্ভুলতা ছাড়া কোনো টপিক মাস্টার্ড হবে না</div>
+          </div>
+          <div class="pill-row">
+            <button class="btn btn-sm btn-amber" onclick="simulateDecay(15)">+১৫ দিন সিমুলেট</button>
+            <button class="btn btn-sm btn-red" onclick="simulateDecay(45)">+৪৫ দিন সিমুলেট</button>
+            <button class="btn btn-sm btn-outline" onclick="resetDecay()">রিসেট</button>
+          </div>
+        </div>
+      </div>
+      <div class="grid g2" id="syllabusGrid"></div>
+    </div>
+
+    <!-- CURRENT AFFAIRS -->
+    <div id="tab-ca" class="hidden">
+      <div class="card" style="margin-bottom:14px;">
+        <h3 style="margin:0 0 4px;">📰 মাসিক সাম্প্রতিক ক্যাপসুল (অডিও রিভিশনসহ)</h3>
+        <div style="font-size:13px;color:var(--muted);">হাঁটতে বা জ্যামে বসে শুনতে 🔊 বাটনে ক্লিক করুন</div>
+      </div>
+      <div class="grid g2" id="caGrid"></div>
+    </div>
+
+    <!-- 1v1 BATTLE -->
+    <div id="tab-battle" class="hidden">
+      <div id="battleLobby" class="card">
+        <h3 style="margin-top:0;">⚔️ ১-বনাম-১ র‍্যাপিড ফায়ার ব্যাটল (বনাম এআই চ্যালেঞ্জার)</h3>
+        <p style="color:var(--muted);font-size:13.5px;">৫টি প্রশ্নের দ্রুত লড়াই—সঠিক উত্তরে +১০ এবং দ্রুত উত্তরে স্পিড বোনাস!</p>
+        <button class="btn" onclick="startBattle()">🔥 ব্যাটল শুরু করুন</button>
+      </div>
+      <div id="battleArena" class="hidden card"></div>
+    </div>
+
+    <!-- ARCHIVE & SRS -->
+    <div id="tab-archive" class="hidden">
+      <div class="card" style="margin-bottom:14px;">
+        <div class="pill-row" style="justify-content:space-between;">
+          <input type="text" id="archSearch" placeholder="প্রশ্ন বা টপিক খুঁজুন..." oninput="renderArchive()" style="flex:1;min-width:200px;">
+          <button class="btn btn-sm btn-amber" onclick="renderArchive(true)">শুধু ভুল ভান্ডার (SRS)</button>
+          <button class="btn btn-sm btn-outline" onclick="renderArchive(false)">সব প্রশ্ন</button>
+        </div>
+      </div>
+      <div id="archiveList" class="grid"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { syncQuestionsFromCloud, reportQuestionError } from "./firebase-sync.js";
+
+    // --- স্টার্টার ভেরিফায়েড প্রশ্নব্যাংক (ক্লাউড সিঙ্ক হলে ২০,০০০+ প্রশ্ন স্বয়ংক্রিয়ভাবে যুক্ত হবে) ---
+    const STARTER_QUESTIONS = [
+      {id:"s1",cat:"BCS",subj:"বাংলা",topic:"কারক ও বিভক্তি",diff:"Medium",q:"‘তিলে তৈল হয়’ — এখানে ‘তিলে’ কোন কারকে কোন বিভক্তি?",opts:["অধিকরণে ৭মী","অপাদানে ৭মী","করণে ৭মী","কর্মে ৭মী"],ans:1,exp:"কোনো কিছু থেকে উৎপন্ন বোঝালে অপাদান কারক হয়। তিল থেকে তৈল উৎপন্ন হয় বলে এটি অপাদানে ৭মী।",optExps:["‘তিলে তৈল আছে’ হলে অধিকরণ হতো।","সঠিক উত্তর: উৎপন্ন হওয়া অর্থে অপাদান।","সহায়ক বোঝালে করণ হয়।","ক্রিয়ার কর্ম বোঝালে কর্ম হয়।"],trap:"‘তিলে’ দেখেই অনেকে অধিকরণ দাগিয়ে দেন; ক্রিয়াটি ‘হয়’ না ‘আছে’ তা খেয়াল করুন।",source:"এনসিটিবি ব্যাকরণ ও ৩৫তম বিসিএস"},
+      {id:"s2",cat:"BCS",subj:"বাংলা",topic:"সাহিত্য",diff:"Easy",q:"মুনীর চৌধুরীর ‘কবর’ কোন ধরনের রচনা?",opts:["কবিতা","নাটক","উপন্যাস","ছোটগল্প"],ans:1,exp:"‘কবর’ মুনীর চৌধুরীর ভাষা আন্দোলনভিত্তিক বিখ্যাত একাঙ্কিকা নাটক (১৯৫৩)।",optExps:["‘কবর’ কবিতাটি জসীমউদ্‌দীনের।","সঠিক উত্তর: ভাষা আন্দোলনভিত্তিক নাটক।","এটি উপন্যাস নয়।","এটি ছোটগল্প নয়।"],trap:"কবর কবিতা (জসীমউদ্‌দীন) ও কবর নাটক (মুনীর চৌধুরী) গুলিয়ে ফেলা হয়।",source:"৪০তম বিসিএস"},
+      {id:"s3",cat:"BCS",subj:"বাংলাদেশ",topic:"সংবিধান",diff:"Medium",q:"বাংলাদেশের সংবিধানের কোন অনুচ্ছেদে ‘আইনের দৃষ্টিতে সমতা’র কথা বলা হয়েছে?",opts:["অনুচ্ছেদ ২৬","অনুচ্ছেদ ২৭","অনুচ্ছেদ ২৮","অনুচ্ছেদ ২৯"],ans:1,exp:"সংবিধানের ২৭ নং অনুচ্ছেদে সকল নাগরিক আইনের দৃষ্টিতে সমান এবং আইনের সমান আশ্রয় লাভের অধিকারী।",optExps:["২৬: মৌলিক অধিকারের সাথে অসামঞ্জস্য আইন বাতিল।","সঠিক উত্তর: ২৭ নং অনুচ্ছেদ।","২৮: ধর্ম-বর্ণ-লিঙ্গভেদে বৈষম্য নিষিদ্ধ।","২৯: সরকারি নিয়োগে সুযোগের সমতা।"],trap:"২৭, ২৮ ও ২৯ তিনটিই সমতা সংক্রান্ত হওয়ায় অপশনে পাশাপাশি রাখা হয়।",source:"বাংলাদেশের সংবিধান"},
+      {id:"s4",cat:"BCS",subj:"বাংলাদেশ",topic:"মুক্তিযুদ্ধ",diff:"Easy",q:"মুজিবনগর সরকার কবে গঠিত হয়?",opts:["২৬ মার্চ ১৯৭১","১০ এপ্রিল ১৯৭১","১৭ এপ্রিল ১৯৭১","১৬ ডিসেম্বর ১৯৭১"],ans:1,exp:"১০ এপ্রিল ১৯৭১ মুজিবনগর সরকার গঠিত হয় এবং ১৭ এপ্রিল ১৯৭১ শপথ গ্রহণ করে।",optExps:["২৬ মার্চ স্বাধীনতা দিবস।","সঠিক উত্তর: ১০ এপ্রিল গঠন।","১৭ এপ্রিল শপথ গ্রহণ (গঠন নয়)।","১৬ ডিসেম্বর বিজয় দিবস।"],trap:"‘গঠন’ (১০ এপ্রিল) আর ‘শপথ’ (১৭ এপ্রিল) গুলিয়ে অনেকেই ভুল করেন।",source:"৪৩তম বিসিএস"},
+      {id:"s5",cat:"Primary",subj:"ইংরেজি",topic:"Preposition",diff:"Hard",q:"Choose the correct sentence:",opts:["He discussed about the matter.","He discussed on the matter.","He discussed the matter.","He discussed over the matter."],ans:2,exp:"Discuss একটি Transitive Verb, তাই এর পর কোনো Preposition বসে না।",optExps:["বাংলা অনুবাদে ‘সম্পর্কে’ ভেবে about বসানো ভুল।","on ভুল।","সঠিক উত্তর।","over ভুল।"],trap:"Discuss, Enter, Resign, Order-এর পর সাধারণত Preposition বসে না।",source:"প্রাথমিক শিক্ষক ২০২৩"},
+      {id:"s6",cat:"BCS",subj:"ইংরেজি",topic:"Grammar",diff:"Hard",q:"‘A number of students ___ present today.’ — শূন্যস্থানে কী বসবে?",opts:["is","was","are","has"],ans:2,exp:"A number of + Plural Noun + Plural Verb বসে। কিন্তু The number of থাকলে Singular Verb হতো।",optExps:["The number of থাকলে is হতো।","Singular verb ভুল।","সঠিক উত্তর: Plural verb (are)।","Singular verb ভুল।"],trap:"শুধু A আর The-এর পার্থক্যে Verb বদলে যায়।",source:"৪৪তম বিসিএস"},
+      {id:"s7",cat:"NTRCA",subj:"বিজ্ঞান",topic:"রসায়ন",diff:"Easy",q:"স্বাভাবিক তাপমাত্রায় তরল অধাতু কোনটি?",opts:["পারদ","ব্রোমিন","সোডিয়াম","আয়োডিন"],ans:1,exp:"ব্রোমিন একমাত্র অধাতু যা স্বাভাবিক তাপমাত্রায় তরল। পারদ হলো তরল ধাতু।",optExps:["পারদ তরল ধাতু, অধাতু নয়।","সঠিক উত্তর: ব্রোমিন।","সোডিয়াম কঠিন ধাতু।","আয়োডিন কঠিন অধাতু।"],trap:"প্রশ্নে ‘ধাতু’ না ‘অধাতু’ লেখা আছে তা খেয়াল না করলেই পারদ দাগিয়ে ভুল হয়।",source:"১৮তম এনটিআরসিএ"},
+      {id:"s8",cat:"BCS",subj:"বিজ্ঞান",topic:"আইসিটি",diff:"Medium",q:"কম্পিউটারের সবচেয়ে দ্রুতগতির মেমোরি কোনটি?",opts:["RAM","Cache","Register","ROM"],ans:2,exp:"Register সরাসরি CPU-এর ভেতরে অবস্থান করে, তাই এটি সবচেয়ে দ্রুতগতির মেমোরি।",optExps:["RAM প্রধান মেমোরি, তবে Register-এর চেয়ে ধীর।","Register না থাকলে Cache উত্তর হতো।","সঠিক উত্তর: Register।","ROM স্থায়ী মেমোরি।"],trap:"অপশনে Cache ও Register দুটিই থাকলে অবশ্যই Register দাগাতে হবে।",source:"৪২তম বিসিএস"},
+      {id:"s9",cat:"BCS",subj:"আন্তর্জাতিক",topic:"পরিবেশ চুক্তি",diff:"Medium",q:"ওজোন স্তর রক্ষার সাথে সম্পর্কিত প্রটোকল কোনটি?",opts:["কিওটো প্রটোকল","মন্ট্রিল প্রটোকল","প্যারিস চুক্তি","কার্টাগেনা প্রটোকল"],ans:1,exp:"১৯৮৭ সালের মন্ট্রিল প্রটোকল ওজোন স্তর ক্ষয়কারী গ্যাস (CFC) নিয়ন্ত্রণের জন্য স্বাক্ষরিত হয়।",optExps:["কিওটো প্রটোকল গ্রিনহাউস গ্যাস (CO2) হ্রাস সংক্রান্ত।","সঠিক উত্তর: মন্ট্রিল প্রটোকল।","প্যারিস চুক্তি জলবায়ু পরিবর্তন সংক্রান্ত।","কার্টাগেনা জৈব নিরাপত্তা সংক্রান্ত।"],trap:"মন্ট্রিল (ওজোন) ও কিওটো (গ্রিনহাউস) প্রায়ই গুলিয়ে যায়।",source:"৪৫তম বিসিএস"},
+      {id:"s10",cat:"BCS",subj:"বাংলা",topic:"ধ্বনিতত্ত্ব",diff:"Hard",q:"বাংলা ভাষায় মৌলিক স্বরধ্বনি কয়টি?",opts:["৬টি","৭টি","১১টি","৫টি"],ans:1,exp:"মৌলিক স্বরধ্বনি ৭টি (অ, আ, ই, উ, এ, ও, অ্যা)। তবে মৌলিক স্বরবর্ণ ৬টি (‘অ্যা’-এর স্বতন্ত্র বর্ণ নেই)।",optExps:["মৌলিক স্বরবর্ণ চাইলে উত্তর ৬টি হতো।","সঠিক উত্তর: ৭টি।","মোট স্বরবর্ণ ১১টি।","ভুল উত্তর।"],trap:"‘ধ্বনি’ ও ‘বর্ণ’—এই এক শব্দের পার্থক্যেই উত্তর ৭ থেকে ৬ হয়ে যায়।",source:"এনসিটিবি ব্যাকরণ"}
+    ];
+
+    const TRAPS = [
+      {title:"কবর (কবিতা বনাম নাটক)",a:"কবিতা: জসীমউদ্‌দীন (রাখালী)",b:"নাটক: মুনীর চৌধুরী (ভাষা আন্দোলন)",tip:"প্রশ্নে ‘কবিতা’ না ‘নাটক’ লেখা আছে ভালো করে দেখুন।"},
+      {title:"১০ এপ্রিল বনাম ১৭ এপ্রিল ১৯৭১",a:"১০ এপ্রিল: মুজিবনগর সরকার গঠন",b:"১৭ এপ্রিল: মুজিবনগর সরকারের শপথ",tip:"গঠন আর শপথ—এই দুটি শব্দেই ০.৫০ মাইনাস হয়।"},
+      {title:"অনুচ্ছেদ ২৭ বনাম ২৮ বনাম ২৯",a:"২৭: আইনের দৃষ্টিতে সমতা | ২৮: বৈষম্য নিষিদ্ধ",b:"২৯: সরকারি নিয়োগে সুযোগের সমতা",tip:"তিনটিই সমতা সংক্রান্ত; কীওয়ার্ড আলাদা করে মনে রাখুন।"},
+      {title:"মন্ট্রিল বনাম কিওটো প্রটোকল",a:"মন্ট্রিল (১৯৮৭): ওজোন স্তর (CFC)",b:"কিওটো (১৯৯৭): গ্রিনহাউস গ্যাস (CO2)",tip:"মন্ট্রিল = ওজোন, কিওটো = কার্বন/গ্রিনহাউস।"}
+    ];
+
+    const CA_ITEMS = [
+      {title:"৫০তম বিসিএস নম্বর বিন্যাস",body:"আন্তর্জাতিক বিষয়াবলি, গাণিতিক যুক্তি ও নৈতিকতায় গুরুত্ব বৃদ্ধি পেয়েছে।"},
+      {title:"স্বল্পোন্নত দেশ (LDC) উত্তরণ",body:"বাংলাদেশের এলডিসি উত্তরণ ও পরবর্তী বাণিজ্য চ্যালেঞ্জ বিসিএস প্রিলি ও লিখিত—উভয়ের জন্য হাই-ইল্ড টপিক।"},
+      {title:"গ্লোবাল এআই ও সাইবার সিকিউরিটি",body:"সাম্প্রতিক আইসিটি প্রশ্নে জেনারেটিভ এআই, ক্লাউড কম্পিউটিং ও ফিশিং প্রতিরোধ থেকে প্রশ্ন আসছে।"}
+    ];
+
+    let QUESTIONS = [...STARTER_QUESTIONS];
+    let STATE = JSON.parse(localStorage.getItem("pa_state_v1") || "null") || {
+      cat: "BCS", exams: 0, totalCorrect: 0, totalAttempt: 0, mistakes: [], cooldown: [],
+      topics: [
+        {name:"কারক ও বিভক্তি",acc:85,days:12},
+        {name:"বাংলাদেশের সংবিধান",acc:90,days:25},
+        {name:"English Preposition",acc:62,days:5},
+        {name:"মুক্তিযুদ্ধ ১৯৭১",acc:88,days:35}
+      ]
+    };
+
+    const saveState = () => localStorage.setItem("pa_state_v1", JSON.stringify(STATE));
+
+    // --- ক্লাউড সিঙ্ক ---
+    async function initCloud(force = false) {
+      const badge = document.getElementById("cloudBadge");
+      try {
+        const cloudQs = await syncQuestionsFromCloud(force);
+        if (cloudQs && cloudQs.length > 0) {
+          const map = new Map(STARTER_QUESTIONS.map(q => [q.id, q]));
+          cloudQs.forEach(q => map.set(q.id, q));
+          QUESTIONS = Array.from(map.values());
+          badge.textContent = `☁️ ক্লাউড সিঙ্কড (${QUESTIONS.length})`;
+          badge.className = "badge b-green";
+        } else {
+          badge.textContent = `অফলাইন রেডি (${QUESTIONS.length})`;
+        }
+      } catch {
+        badge.textContent = `অফলাইন মোড (${QUESTIONS.length})`;
+      }
+      renderDash();
+      renderArchive();
+    }
+
+    window.syncCloudManual = () => initCloud(true);
+    window.setCategory = (c) => { STATE.cat = c; saveState(); renderDash(); };
+    window.toggleTheme = () => document.body.classList.toggle("light");
+
+    window.showTab = (id, btn) => {
+      document.querySelectorAll("[id^='tab-']").forEach(el => el.classList.add("hidden"));
+      document.getElementById("tab-" + id).classList.remove("hidden");
+      if (btn) {
+        document.querySelectorAll("#mainNav button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+      }
+      if (id === "trap") renderTraps();
+      if (id === "syllabus") renderSyllabus();
+      if (id === "ca") renderCA();
+      if (id === "archive") renderArchive();
+    };
+
+    function renderDash() {
+      document.getElementById("catSelect").value = STATE.cat;
+      document.getElementById("statTotalQ").textContent = QUESTIONS.length;
+      const acc = STATE.totalAttempt ? Math.round((STATE.totalCorrect / STATE.totalAttempt) * 100) : 0;
+      document.getElementById("statAcc").textContent = acc + "%";
+      document.getElementById("statExams").textContent = `${STATE.exams}টি পরীক্ষা দেওয়া হয়েছে`;
+      document.getElementById("statMistakes").textContent = STATE.mistakes.length;
+      const base = Math.min(95, 35 + Math.round(acc * 0.5));
+      document.getElementById("rBCS").textContent = base + "%";
+      document.getElementById("bBCS").style.width = base + "%";
+      document.getElementById("rPri").textContent = Math.min(98, base + 10) + "%";
+      document.getElementById("bPri").style.width = Math.min(98, base + 10) + "%";
+      document.getElementById("rNtr").textContent = Math.min(96, base + 5) + "%";
+      document.getElementById("bNtr").style.width = Math.min(96, base + 5) + "%";
+    }
+
+    // --- EXAM ENGINE (40-40-20 + Anti-Repeat + Guessing Penalty) ---
+    let EX = null, exInterval = null;
+
+    window.quickStartExam = (count, isPractice) => {
+      document.getElementById("exCount").value = String(count);
+      document.getElementById("exMode").value = isPractice ? "practice" : "real";
+      showTab("exam", document.querySelectorAll("#mainNav button")[1]);
+      startExam();
+    };
+
+    window.startAntiTrapDrill = () => {
+      showTab("exam", document.querySelectorAll("#mainNav button")[1]);
+      const pool = QUESTIONS.filter(q => q.trap);
+      launchExam(pool.slice(0, 10), "practice");
+    };
+
+    window.startExam = () => {
+      const count = Number(document.getElementById("exCount").value);
+      const mode = document.getElementById("exMode").value;
+      const subj = document.getElementById("exSubj").value;
+      let pool = subj === "ALL" ? [...QUESTIONS] : QUESTIONS.filter(q => q.subj === subj);
+      // Anti-repeat cooldown priority
+      const fresh = pool.filter(q => !STATE.cooldown.includes(q.id));
+      const used = pool.filter(q => STATE.cooldown.includes(q.id));
+      pool = [...fresh.sort(() => Math.random() - 0.5), ...used.sort(() => Math.random() - 0.5)];
+      const selected = pool.slice(0, Math.min(count, pool.length));
+      if (!selected.length) return alert("এই বিষয়ে কোনো প্রশ্ন পাওয়া যায়নি!");
+      launchExam(selected, mode);
+    };
+
+    function launchExam(qs, mode) {
+      EX = {
+        qs, mode, idx: 0,
+        ans: Array(qs.length).fill(null),
+        conf: Array(qs.length).fill("sure"),
+        secLeft: qs.length * 36
+      };
+      document.getElementById("examSetup").classList.add("hidden");
+      document.getElementById("examResult").classList.add("hidden");
+      document.getElementById("examLive").classList.remove("hidden");
+      clearInterval(exInterval);
+      exInterval = setInterval(() => {
+        EX.secLeft--;
+        const m = String(Math.floor(Math.max(0, EX.secLeft) / 60)).padStart(2, "0");
+        const s = String(Math.max(0, EX.secLeft) % 60).padStart(2, "0");
+        document.getElementById("exTimer").textContent = `${m}:${s}`;
+        if (EX.secLeft <= 0) finishExam();
+      }, 1000);
+      renderExamQ();
+    }
+
+    window.toggleConfidence = () => {
+      EX.conf[EX.idx] = EX.conf[EX.idx] === "sure" ? "guess" : "sure";
+      document.getElementById("btnConf").textContent = EX.conf[EX.idx] === "sure" ? "নিশ্চিত (Sure)" : "অনুমান (Guess)";
+    };
+
+    function renderExamQ() {
+      const q = EX.qs[EX.idx];
+      document.getElementById("exProgress").textContent = `প্রশ্ন ${EX.idx + 1}/${EX.qs.length}`;
+      document.getElementById("exDiffBadge").textContent = q.diff === "Easy" ? "৪০% সহজ" : q.diff === "Hard" ? "২০% কঠিন (স্কিপ জোন)" : "৪০% মাঝারি";
+      document.getElementById("btnConf").textContent = EX.conf[EX.idx] === "sure" ? "নিশ্চিত (Sure)" : "অনুমান (Guess)";
+      const chosen = EX.ans[EX.idx];
+      const showExp = EX.mode === "practice" && chosen !== null;
+      const labels = ["ক", "খ", "গ", "ঘ"];
+      let html = `<div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${q.cat} • ${q.subj} • ${q.topic}</div>
+                  <div style="font-size:16.5px;font-weight:700;margin-bottom:12px;">${EX.idx + 1}. ${q.q}</div>`;
+      q.opts.forEach((o, i) => {
+        let cls = "opt";
+        if (showExp) {
+          if (i === q.ans) cls += " correct";
+          else if (i === chosen) cls += " wrong";
+        } else if (i === chosen) cls += " selected";
+        html += `<button class="${cls}" onclick="pickOpt(${i})"><b>${labels[i]}.</b> ${o}</button>`;
+      });
+      if (showExp) {
+        html += `<div class="exp-box"><b>মূল ব্যাখ্যা:</b> ${q.exp}<br><br>` +
+          q.opts.map((_, i) => `<b>${labels[i]}:</b> ${(q.optExps && q.optExps[i]) || ""}`).join("<br>") +
+          `<div style="margin-top:6px;font-size:12px;color:var(--muted);">সোর্স: ${q.source}</div></div>`;
+        if (q.trap) html += `<div class="trap-box"><b>⚠️ প্রশ্নকর্তার ফাঁদ:</b> ${q.trap}</div>`;
+      }
+      document.getElementById("exQuestionCard").innerHTML = html;
+      document.getElementById("exOMR").innerHTML = EX.qs.map((_, i) =>
+        `<button class="${EX.ans[i] !== null ? 'ans' : ''} ${i === EX.idx ? 'cur' : ''}" onclick="jumpQ(${i})">${i + 1}</button>`
+      ).join("");
+    }
+
+    window.pickOpt = (i) => { EX.ans[EX.idx] = i; renderExamQ(); };
+    window.navQ = (d) => { const n = EX.idx + d; if (n >= 0 && n < EX.qs.length) { EX.idx = n; renderExamQ(); } };
+    window.jumpQ = (i) => { EX.idx = i; renderExamQ(); };
+
+    window.finishExam = () => {
+      clearInterval(exInterval);
+      const neg = STATE.cat === "BCS" ? 0.5 : 0.25;
+      let cor = 0, wrg = 0, skp = 0, guessLoss = 0;
+      EX.qs.forEach((q, i) => {
+        if (EX.ans[i] === null) skp++;
+        else if (EX.ans[i] === q.ans) cor++;
+        else {
+          wrg++;
+          if (EX.conf[i] === "guess") guessLoss += neg;
+          if (!STATE.mistakes.includes(q.id)) STATE.mistakes.push(q.id);
+        }
+      });
+      const score = (cor - wrg * neg).toFixed(2);
+      STATE.exams++;
+      STATE.totalCorrect += cor;
+      STATE.totalAttempt += (cor + wrg);
+      STATE.cooldown = EX.qs.map(q => q.id).slice(0, 60);
+      saveState();
+      renderDash();
+
+      document.getElementById("examLive").classList.add("hidden");
+      const res = document.getElementById("examResult");
+      res.classList.remove("hidden");
+      const labels = ["ক", "খ", "গ", "ঘ"];
+      res.innerHTML = `
+        <div class="card" style="margin-bottom:14px;">
+          <h3 style="margin-top:0;">📊 পরীক্ষার ফলাফল ও অ্যানালাইসিস</h3>
+          <div class="pill-row" style="margin-bottom:10px;">
+            <span class="badge b-blue">প্রাপ্ত নম্বর: ${score} / ${EX.qs.length}</span>
+            <span class="badge b-green">সঠিক: ${cor}</span>
+            <span class="badge b-red">ভুল: ${wrg} (-${(wrg*neg).toFixed(2)})</span>
+            <span class="badge b-amber">স্কিপ: ${skp}</span>
+          </div>
+          <div style="font-size:13.5px;color:var(--muted);">Guessing Penalty: অনুমানে দাগিয়ে হারিয়েছেন <b>${guessLoss.toFixed(2)}</b> নম্বর।</div>
+          <button class="btn" style="margin-top:12px;" onclick="resetExamView()">নতুন পরীক্ষা দিন</button>
+        </div>
+        ${EX.qs.map((q, i) => `
+          <div class="card" style="margin-bottom:10px;">
+            <b>${i+1}. ${q.q}</b>
+            <div style="font-size:13px;margin:6px 0;">সঠিক উত্তর: <b style="color:var(--green);">${labels[q.ans]}. ${q.opts[q.ans]}</b></div>
+            <div class="exp-box"><b>ব্যাখ্যা:</b> ${q.exp}</div>
+            ${q.trap ? `<div class="trap-box"><b>⚠️ ফাঁদ:</b> ${q.trap}</div>` : ""}
+          </div>
+        `).join("")}
+      `;
+    };
+
+    window.resetExamView = () => {
+      document.getElementById("examResult").classList.add("hidden");
+      document.getElementById("examSetup").classList.remove("hidden");
+    };
+
+    // --- TRAPS ---
+    function renderTraps() {
+      document.getElementById("trapGrid").innerHTML = TRAPS.map(t => `
+        <div class="card">
+          <h4 style="margin:0 0 8px;color:var(--primary);">${t.title}</h4>
+          <div style="font-size:13.5px;">• ${t.a}<br>• ${t.b}</div>
+          <div class="trap-box"><b>⚠️ ফাঁদ সতর্কতা:</b> ${t.tip}</div>
+        </div>
+      `).join("");
+    }
+
+    // --- SYLLABUS & DECAY ---
+    function renderSyllabus() {
+      document.getElementById("syllabusGrid").innerHTML = STATE.topics.map(t => {
+        const mem = Math.max(20, Math.round(t.acc * Math.exp(-t.days / 45)));
+        const mastered = mem >= 80;
+        return `<div class="card">
+          <div style="display:flex;justify-content:space-between;">
+            <b>${t.name}</b>
+            <span class="badge ${mastered ? 'b-green' : 'b-red'}">${mastered ? 'Mastered ✅' : 'রিভিশন প্রয়োজন'}</span>
+          </div>
+          <div style="font-size:12.5px;color:var(--muted);margin-top:4px;">শেষ অনুশীলন: ${t.days} দিন আগে • বর্তমান স্মৃতি: ${mem}%</div>
+          <div class="bar"><div style="width:${mem}%;background:${mastered ? 'var(--green)' : 'var(--amber)'};"></div></div>
+        </div>`;
+      }).join("");
+    }
+    window.simulateDecay = (d) => { STATE.topics.forEach(t => t.days += d); saveState(); renderSyllabus(); };
+    window.resetDecay = () => { STATE.topics.forEach(t => t.days = 2); saveState(); renderSyllabus(); };
+
+    // --- CURRENT AFFAIRS ---
+    function renderCA() {
+      document.getElementById("caGrid").innerHTML = CA_ITEMS.map((c, i) => `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h4 style="margin:0;">${c.title}</h4>
+            <button class="btn btn-sm btn-outline" onclick="speakCA(${i})">🔊 শুনুন</button>
+          </div>
+          <p style="font-size:13.5px;color:var(--muted);margin:8px 0 0;">${c.body}</p>
+        </div>
+      `).join("");
+    }
+    window.speakCA = (i) => {
+      if (!("speechSynthesis" in window)) return alert("আপনার ব্রাউজারে অডিও সাপোর্ট নেই।");
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(CA_ITEMS[i].title + "। " + CA_ITEMS[i].body);
+      u.lang = "bn-BD";
+      window.speechSynthesis.speak(u);
+    };
+
+    // --- 1v1 BATTLE ---
+    let BT = null;
+    window.startBattle = () => {
+      BT = { qs: [...QUESTIONS].sort(() => Math.random() - 0.5).slice(0, 5), idx: 0, my: 0, bot: 0 };
+      document.getElementById("battleLobby").classList.add("hidden");
+      document.getElementById("battleArena").classList.remove("hidden");
+      renderBattle();
+    };
+    function renderBattle() {
+      const a = document.getElementById("battleArena");
+      if (BT.idx >= BT.qs.length) {
+        const win = BT.my >= BT.bot;
+        a.innerHTML = `<h3>${win ? "🏆 আপনি জিতেছেন!" : "⚔️ এআই বট জিতেছে!"}</h3>
+          <p>আপনার স্কোর: <b>${BT.my}</b> | এআই বট: <b>${BT.bot}</b></p>
+          <button class="btn" onclick="startBattle()">আবার খেলুন</button>`;
+        return;
+      }
+      const q = BT.qs[BT.idx];
+      a.innerHTML = `<div style="display:flex;justify-content:space-between;margin-bottom:10px;">
+        <span class="badge b-blue">আপনি: ${BT.my}</span>
+        <span class="badge b-amber">রাউন্ড ${BT.idx+1}/5</span>
+        <span class="badge b-red">বট: ${BT.bot}</span>
+      </div>
+      <h4>${q.q}</h4>` + q.opts.map((o, i) => `<button class="opt" onclick="btPick(${i})">${o}</button>`).join("");
+    }
+    window.btPick = (i) => {
+      if (i === BT.qs[BT.idx].ans) BT.my += 10;
+      if (Math.random() > 0.35) BT.bot += 10;
+      BT.idx++;
+      renderBattle();
+    };
+
+    // --- ARCHIVE & SRS ---
+    window.renderArchive = (onlyMistakes = false) => {
+      const qStr = (document.getElementById("archSearch").value || "").toLowerCase();
+      const list = QUESTIONS.filter(q => {
+        if (onlyMistakes && !STATE.mistakes.includes(q.id)) return false;
+        return q.q.toLowerCase().includes(qStr) || q.topic.toLowerCase().includes(qStr) || q.subj.toLowerCase().includes(qStr);
+      });
+      const labels = ["ক", "খ", "গ", "ঘ"];
+      document.getElementById("archiveList").innerHTML = list.length ? list.map(q => `
+        <div class="card">
+          <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">${q.cat} • ${q.subj} • ${q.topic} • ${q.diff}</div>
+          <b>${q.q}</b>
+          <div style="margin:6px 0;color:var(--green);font-size:13.5px;">সঠিক উত্তর: ${labels[q.ans]}. ${q.opts[q.ans]}</div>
+          <div class="exp-box"><b>ব্যাখ্যা:</b> ${q.exp}</div>
+          ${q.trap ? `<div class="trap-box"><b>⚠️ ফাঁদ:</b> ${q.trap}</div>` : ""}
+        </div>
+      `).join("") : `<div class="card">কোনো প্রশ্ন পাওয়া যায়নি।</div>`;
+    };
+
+    // --- PWA SERVICE WORKER ---
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+    }
+
+    initCloud(false);
+  </script>
+</body>
+</html>

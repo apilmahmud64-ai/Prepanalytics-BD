@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PrepAnalytics BD — Admin Bulk Uploader</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; margin: 0; padding: 24px; }
+    .container { max-width: 820px; margin: 0 auto; background: #1e293b; padding: 28px; border-radius: 16px; border: 1px solid #334155; }
+    h1 { margin-top: 0; font-size: 22px; color: #38bdf8; }
+    .card { background: #0f172a; padding: 18px; border-radius: 12px; margin-bottom: 18px; border: 1px solid #334155; }
+    input, select, button { width: 100%; padding: 11px 14px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #fff; font-size: 14px; margin-top: 8px; }
+    button { background: #2563eb; border: none; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #059669; }
+    button.secondary:hover { background: #047857; }
+    button.danger { background: #dc2626; width: auto; padding: 8px 14px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .row > * { flex: 1; min-width: 200px; }
+    .hidden { display: none; }
+    .log { background: #020617; color: #4ade80; padding: 14px; border-radius: 8px; font-family: monospace; font-size: 13px; max-height: 220px; overflow-y: auto; white-space: pre-wrap; margin-top: 12px; }
+    .progress-wrap { background: #334155; height: 12px; border-radius: 99px; overflow: hidden; margin-top: 12px; }
+    .progress-bar { background: #38bdf8; height: 100%; width: 0%; transition: width 0.2s; }
+    a.back { color: #93c5fd; text-decoration: none; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <div>
+        <h1 style="margin-bottom:4px;">PrepAnalytics BD — বাল্ক প্রশ্ন আপলোডার</h1>
+        <a href="/index.html" class="back">← মূল অ্যাপে ফিরে যান</a>
+      </div>
+      <button id="logoutBtn" class="danger hidden">লগআউট</button>
+    </div>
+
+    <div id="authCard" class="card">
+      <h3 style="margin-top:0;">অ্যাডমিন লগইন (Firebase Auth)</h3>
+      <input type="email" id="email" placeholder="অ্যাডমিন ইমেইল">
+      <input type="password" id="password" placeholder="পাসওয়ার্ড">
+      <button id="loginBtn">লগইন করুন</button>
+      <p id="authMsg" style="color:#f87171; font-size:13px;"></p>
+    </div>
+
+    <div id="uploaderArea" class="hidden">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <strong>ধাপ ১: ফরম্যাট টেমপ্লেট ডাউনলোড</strong><br>
+            <span style="font-size:13px; color:#94a3b8;">বাংলা ফন্ট সাপোর্টেড (UTF-8 BOM) CSV ফাইল ডাউনলোড করে Excel-এ প্রশ্ন সাজান।</span>
+          </div>
+          <button id="downloadTplBtn" class="secondary" style="width:auto;">নমুনা CSV ডাউনলোড</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <strong>ধাপ ২: Excel (.xlsx) বা CSV ফাইল আপলোড</strong>
+        <div class="row" style="margin-top:10px;">
+          <div>
+            <label style="font-size:13px; color:#94a3b8;">প্যাকের নাম (ইংরেজি, স্পেস ছাড়া)</label>
+            <input type="text" id="packPrefix" value="bcs_bangla_set1" placeholder="যেমন: bcs_bangla_set1">
+          </div>
+          <div>
+            <label style="font-size:13px; color:#94a3b8;">প্রতি প্যাকে প্রশ্নসংখ্যা</label>
+            <select id="packSize">
+              <option value="50" selected>৫০টি প্রশ্ন / প্যাক (প্রস্তাবিত)</option>
+              <option value="100">১০০টি প্রশ্ন / প্যাক</option>
+            </select>
+          </div>
+        </div>
+
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="margin-top:14px;">
+        <div id="previewInfo" style="margin-top:10px; font-size:14px; color:#38bdf8;"></div>
+
+        <button id="uploadBtn" class="hidden" style="margin-top:14px;">Firestore-এ ব্যাচ আপলোড শুরু করুন</button>
+        <div class="progress-wrap hidden" id="progWrap">
+          <div class="progress-bar" id="progBar"></div>
+        </div>
+        <div class="log" id="logBox">লগ: ফাইল সিলেক্ট করার অপেক্ষায়...</div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { firebaseConfig, isFirebaseConfigured } from "./firebase-sync.js";
+
+    const log = (msg) => {
+      const box = document.getElementById("logBox");
+      box.textContent += "\n" + msg;
+      box.scrollTop = box.scrollHeight;
+    };
+
+    if (!isFirebaseConfigured()) {
+      document.getElementById("authMsg").textContent = "সতর্কতা: আগে firebase-sync.js ফাইলে আপনার firebaseConfig বসান!";
+    }
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    let parsedQuestions = [];
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        document.getElementById("authCard").classList.add("hidden");
+        document.getElementById("uploaderArea").classList.remove("hidden");
+        document.getElementById("logoutBtn").classList.remove("hidden");
+        log(`লগইন সফল: ${user.email} (UID: ${user.uid})`);
+      } else {
+        document.getElementById("authCard").classList.remove("hidden");
+        document.getElementById("uploaderArea").classList.add("hidden");
+        document.getElementById("logoutBtn").classList.add("hidden");
+      }
+    });
+
+    document.getElementById("loginBtn").onclick = async () => {
+      const email = document.getElementById("email").value.trim();
+      const pass = document.getElementById("password").value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+      } catch (e) {
+        document.getElementById("authMsg").textContent = "লগইন ব্যর্থ: " + e.message;
+      }
+    };
+
+    document.getElementById("logoutBtn").onclick = () => signOut(auth);
+
+    document.getElementById("downloadTplBtn").onclick = () => {
+      const headers = ["cat","subj","topic","diff","q","optA","optB","optC","optD","ans","exp","optExpA","optExpB","optExpC","optExpD","trap","source"];
+      const sample = [
+        "BCS","বাংলা","কারক ও বিভক্তি","Medium",
+        "‘তিলে তৈল হয়’ — এখানে ‘তিলে’ কোন কারকে কোন বিভক্তি?",
+        "অধিকরণে ৭মী","অপাদানে ৭মী","করণে ৭মী","কর্মে ৭মী","1",
+        "কোনো কিছু থেকে উৎপন্ন বোঝালে অপাদান কারক হয়। তিল থেকে তৈল উৎপন্ন হয় বলে এটি অপাদানে ৭মী।",
+        "‘তিলে তৈল আছে’ হলে আধার বোঝাত এবং অধিকরণ হতো।",
+        "সঠিক উত্তর: উৎপন্ন হওয়া অর্থে অপাদান কারক।",
+        "সহায়ক বা উপকরণ বোঝালে করণ কারক হয়।",
+        "ক্রিয়ার কর্ম বোঝালে কর্ম কারক হয়।",
+        "‘তিলে’ দেখেই অনেকে অধিকরণ দাগিয়ে দেন; ক্রিয়াটি ‘হয়’ না ‘আছে’ তা খেয়াল করতে হবে।",
+        "এনসিটিবি নবম-দশম ব্যাকরণ ও ৩৫তম বিসিএস"
+      ];
+      const csvRow = (arr) => arr.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
+      const csvContent = "\uFEFF" + csvRow(headers) + "\n" + csvRow(sample) + "\n";
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "PrepAnalytics_Template.csv";
+      a.click();
+    };
+
+    document.getElementById("fileInput").onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        const workbook = XLSX.read(evt.target.result, { type: "array" });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+
+        const seenText = new Set();
+        parsedQuestions = [];
+        let skipped = 0;
+
+        rows.forEach((r, idx) => {
+          const qText = String(r.q || "").trim();
+          const norm = qText.toLowerCase().replace(/\s+/g, " ");
+          if (!qText || !r.optA || !r.optB || seenText.has(norm)) {
+            skipped++;
+            return;
+          }
+          seenText.add(norm);
+          parsedQuestions.push({
+            id: `q_${Date.now()}_${idx}`,
+            cat: String(r.cat || "BCS").trim(),
+            subj: String(r.subj || "সাধারণ জ্ঞান").trim(),
+            topic: String(r.topic || "মৌলিক টপিক").trim(),
+            diff: ["Easy","Medium","Hard"].includes(r.diff) ? r.diff : "Medium",
+            q: qText,
+            opts: [String(r.optA), String(r.optB), String(r.optC), String(r.optD)],
+            ans: Number(r.ans) || 0,
+            exp: String(r.exp || ""),
+            optExps: [String(r.optExpA || ""), String(r.optExpB || ""), String(r.optExpC || ""), String(r.optExpD || "")],
+            trap: String(r.trap || ""),
+            source: String(r.source || "ভেরিফায়েড প্রশ্নব্যাংক")
+          });
+        });
+
+        document.getElementById("previewInfo").textContent =
+          `মোট বৈধ ইউনিক প্রশ্ন: ${parsedQuestions.length}টি (বাদ পড়া/ডুপ্লিকেট: ${skipped}টি)`;
+        document.getElementById("uploadBtn").classList.remove("hidden");
+        log(`ফাইল পার্স সম্পন্ন: ${parsedQuestions.length}টি ইউনিক প্রশ্ন আপলোডের জন্য প্রস্তুত।`);
+      };
+      reader.readAsArrayBuffer(file);
+    };
+
+    document.getElementById("uploadBtn").onclick = async () => {
+      if (!parsedQuestions.length) return;
+      const prefix = document.getElementById("packPrefix").value.trim().replace(/[^a-zA-Z0-9_-]/g, "") || "pack";
+      const chunkSize = Number(document.getElementById("packSize").value) || 50;
+      const totalPacks = Math.ceil(parsedQuestions.length / chunkSize);
+
+      document.getElementById("progWrap").classList.remove("hidden");
+      document.getElementById("uploadBtn").disabled = true;
+      log(`আপলোড শুরু হচ্ছে... মোট প্যাক: ${totalPacks}টি।`);
+
+      try {
+        for (let i = 0; i < totalPacks; i += 10) {
+          const batch = writeBatch(db);
+          for (let j = i; j < Math.min(i + 10, totalPacks); j++) {
+            const slice = parsedQuestions.slice(j * chunkSize, (j + 1) * chunkSize);
+            const packId = `${prefix}_p${j + 1}`;
+            batch.set(doc(db, "question_packs", packId), {
+              category: slice[0].cat,
+              count: slice.length,
+              updatedAt: Date.now(),
+              questions: slice
+            });
+          }
+          await batch.commit();
+          const done = Math.min(i + 10, totalPacks);
+          const pct = Math.round((done / totalPacks) * 100);
+          document.getElementById("progBar").style.width = pct + "%";
+          log(`✔ ${done}/${totalPacks} প্যাক সফলভাবে ক্লাউডে সেভ হয়েছে (${pct}%)`);
+        }
+        log("🎉 সব প্রশ্ন সফলভাবে Firestore-এ লাইভ হয়েছে!");
+      } catch (err) {
+        log("❌ এরর: " + err.message + " (আপনার UID সিকিউরিটি রুলসে যুক্ত আছে কিনা দেখুন)");
+      } finally {
+        document.getElementById("uploadBtn").disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
